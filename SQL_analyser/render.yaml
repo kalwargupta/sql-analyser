@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: sql-analyser
+    env: python
+    plan: free
+    region: singapore        # closest free region to India
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: DEBUG
+        value: "false"
+      - key: BQ_LOCATION
+        value: US
+      - key: COST_PER_TB
+        value: "6.25"
+      # Optional — set these in Render dashboard after deploy:
+      # - key: GCP_PROJECT_ID
+      #   value: your-project-id
+      # - key: GOOGLE_APPLICATION_CREDENTIALS
+      #   value: /path/to/key.json

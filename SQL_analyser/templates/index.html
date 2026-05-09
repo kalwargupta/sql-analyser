@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SQL Analyser — BigQuery</title>
+  <!-- Syntax highlighting -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/sql.min.js"></script>
+  <!-- Charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- SheetJS for Excel export + xlsx upload -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- PDF.js for PDF upload -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <style>
+    :root {
+      --bg:       #0f1117; --bg2: #1a1d27; --bg3: #22263a;
+      --border:   #2e3555; --text: #e2e8f0; --dim: #8892b0;
+      --primary:  #4f8ef7; --primary-d: #3a6fd8;
+      --success:  #48bb78; --warn: #ed8936; --danger: #fc5c5c;
+      --info:     #63b3ed; --purple: #a78bfa;
+      --r: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* HEADER */
+    header {
+      background: linear-gradient(135deg,#1a1d27,#0f1117);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px; display: flex; align-items: center; gap: 14px;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .logo { width:38px;height:38px;background:linear-gradient(135deg,var(--primary),var(--purple));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px; }
+    header h1 { font-size:19px;font-weight:700; }
+    header h1 span { color:var(--primary); }
+    .badge { background:#1e3a5f;color:var(--info);font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;border:1px solid #2563a8; }
+    .badge-warn { background:#2d1a08;color:var(--warn);border-color:#5a3510; }
+    header .sp { flex:1; }
+
+    /* BACKEND STATUS */
+    #backend-pill { font-size:11px; padding:4px 12px; border-radius:20px; cursor:default; }
+    .pill-ok   { background:#0f2d1f;color:var(--success);border:1px solid #1a4d30; }
+    .pill-off  { background:#1a1d27;color:var(--dim);border:1px solid var(--border); }
+
+    /* LAYOUT */
+    .container { max-width:1440px;margin:0 auto;padding:22px 28px;display:grid;grid-template-columns:1fr 1fr;gap:22px; }
+    @media(max-width:960px){ .container{grid-template-columns:1fr;} }
+
+    /* PANEL */
+    .panel { background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);overflow:hidden; }
+    .panel-hdr { background:var(--bg3);padding:11px 16px;display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--border);font-size:12px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.5px; }
+
+    /* EDITOR */
+    textarea#sql {
+      width:100%;min-height:240px;
+      background:#13151f;color:#abb2bf;
+      border:1px solid var(--border);border-radius:8px;
+      font-family:'JetBrains Mono','Fira Code',monospace;font-size:12.5px;line-height:1.65;
+      padding:13px;resize:vertical;outline:none;transition:border-color .2s;
+    }
+    textarea#sql:focus { border-color:var(--primary); }
+
+    /* FILE UPLOAD ZONE */
+    .upload-zone {
+      border:2px dashed var(--border);border-radius:8px;
+      padding:16px;text-align:center;cursor:pointer;
+      transition:all .2s;margin-top:12px;
+      background:rgba(79,142,247,.02);
+      position:relative;
+    }
+    .upload-zone:hover, .upload-zone.drag { border-color:var(--primary);background:rgba(79,142,247,.06); }
+    .upload-zone input { position:absolute;inset:0;opacity:0;cursor:pointer; }
+    .upload-zone .uz-icon { font-size:24px;margin-bottom:6px; }
+    .upload-zone .uz-text { font-size:12px;color:var(--dim); }
+    .upload-zone .uz-text b { color:var(--primary); }
+    .uz-types { font-size:10px;color:var(--dim);margin-top:4px; }
+    .file-loaded {
+      margin-top:8px;padding:8px 12px;
+      background:var(--bg3);border:1px solid var(--border);border-radius:6px;
+      font-size:12px;display:flex;align-items:center;gap:8px;
+    }
+    .file-loaded .fn { color:var(--primary);font-weight:600; }
+    .file-loaded .rm { cursor:pointer;color:var(--dim);margin-left:auto;font-size:16px;line-height:1; }
+    .file-loaded .rm:hover { color:var(--danger); }
+
+    /* BUTTONS */
+    .btn { padding:8px 16px;border-radius:8px;border:none;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px; }
+    .btn-primary { background:var(--primary);color:#fff; }
+    .btn-primary:hover { background:var(--primary-d);transform:translateY(-1px); }
+    .btn-green { background:var(--success);color:#fff; }
+    .btn-green:hover { background:#38a169; }
+    .btn-out { background:transparent;color:var(--text);border:1px solid var(--border); }
+    .btn-out:hover { background:var(--bg3); }
+    .btn:disabled { opacity:.45;cursor:not-allowed;transform:none!important; }
+    .actions { display:flex;gap:10px;margin-top:14px;flex-wrap:wrap; }
+
+    /* SAMPLE PILLS */
+    .samples { display:flex;gap:7px;flex-wrap:wrap;margin-top:12px;align-items:center; }
+    .sp-label { font-size:11px;color:var(--dim); }
+    .sp-btn { font-size:11px;padding:3px 9px;background:var(--bg3);border:1px solid var(--border);color:var(--dim);border-radius:5px;cursor:pointer;transition:all .15s; }
+    .sp-btn:hover { border-color:var(--primary);color:var(--primary); }
+
+    /* CFG ROW */
+    .cfg { display:flex;gap:10px;margin-top:12px;align-items:center;flex-wrap:wrap; }
+    .cfg label { font-size:11.5px;color:var(--dim); }
+    .cfg input[type=text] { background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:6px;font-size:12px;width:200px;outline:none; }
+    .cfg input[type=text]:focus { border-color:var(--primary); }
+    .cfg .toggle { display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;color:var(--dim); }
+    .cfg input[type=checkbox] { accent-color:var(--primary); }
+
+    /* TABS */
+    .tabs { display:flex;border-bottom:1px solid var(--border); }
+    .tab { padding:10px 16px;font-size:12.5px;cursor:pointer;border-bottom:2px solid transparent;color:var(--dim);transition:all .15s;user-select:none;display:flex;align-items:center;gap:6px; }
+    .tab:hover { color:var(--text); }
+    .tab.active { color:var(--primary);border-bottom-color:var(--primary); }
+    .tc { font-size:10px;padding:1px 6px;border-radius:10px;background:var(--bg3);color:var(--dim);font-weight:700; }
+    .tab.active .tc { background:var(--primary);color:#fff; }
+    .tab-pane { display:none;padding:18px; }
+    .tab-pane.active { display:block; }
+
+    /* EMPTY STATE */
+    .empty { text-align:center;padding:44px 20px;color:var(--dim); }
+    .empty .ei { font-size:42px;margin-bottom:10px; }
+    .empty p { font-size:13.5px;line-height:1.6; }
+
+    /* EXPLANATION */
+    .purpose-box {
+      border-left:3px solid var(--purple);
+      background:rgba(167,139,250,.07);
+      padding:13px 16px;border-radius:0 8px 8px 0;
+      margin-bottom:16px;
+    }
+    .purpose-box .pb-label { font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--purple);font-weight:700;margin-bottom:5px; }
+    .purpose-box .pb-text { font-size:13.5px;line-height:1.7;color:var(--text); }
+
+    .clause-section { margin-bottom:18px; }
+    .clause-title {
+      display:flex;align-items:center;gap:8px;
+      font-size:12px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;
+      margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border);
+    }
+    .clause-kw {
+      background:var(--bg3);border:1px solid var(--border);
+      padding:2px 8px;border-radius:5px;
+      font-family:monospace;font-size:11px;color:#e5c07b;
+    }
+    .clause-body { font-size:13px;line-height:1.75;color:#cbd5e1; }
+    .clause-body code { background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:1px 6px;font-size:11px;font-family:monospace;color:#e5c07b; }
+    .clause-body ul { margin-left:18px;margin-top:4px; }
+    .clause-body li { margin-bottom:3px; }
+
+    .kw-grid { display:flex;flex-wrap:wrap;gap:8px;margin-top:8px; }
+    .kw-chip { background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:11.5px; }
+    .kw-chip .kn { font-family:monospace;color:#e5c07b;font-weight:700;display:block;margin-bottom:2px; }
+    .kw-chip .kd { color:var(--dim);line-height:1.4; }
+
+    .cx-badge { display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:700;margin-bottom:14px; }
+    .cx-Simple   { background:#1a3321;color:#48bb78;border:1px solid #2d5a3d; }
+    .cx-Moderate { background:#2d2008;color:#ed8936;border:1px solid #5a3e18; }
+    .cx-Complex  { background:#2d1212;color:#fc5c5c;border:1px solid #5a2020; }
+    .cx-VeryComplex { background:#2d0b0b;color:#ff3333;border:1px solid #6b1111; }
+
+    /* OPTIMISER */
+    .score-row { display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap; }
+    .sc { flex:1;min-width:80px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:13px;text-align:center; }
+    .sc .n { font-size:26px;font-weight:800; }
+    .sc .l { font-size:10px;color:var(--dim);margin-top:2px; }
+    .sc-c .n{color:var(--danger)}.sc-w .n{color:var(--warn)}.sc-i .n{color:var(--info)}.sc-t .n{color:var(--text)}
+
+    .sg { border:1px solid var(--border);border-radius:8px;margin-bottom:9px;overflow:hidden; }
+    .sg-hdr { display:flex;align-items:center;gap:8px;padding:9px 13px;background:var(--bg3);cursor:pointer;user-select:none; }
+    .sev { font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:4px;text-transform:uppercase;letter-spacing:.4px; }
+    .sev-Critical{background:#3d1515;color:var(--danger);border:1px solid #5a2020}
+    .sev-Warning {background:#2d1a08;color:var(--warn);border:1px solid #5a3510}
+    .sev-Info    {background:#0f2d1f;color:var(--success);border:1px solid #1a4d30}
+    .cat { font-size:10px;padding:2px 7px;border-radius:4px;background:#1a1d27;color:var(--dim);border:1px solid var(--border); }
+    .sg-title { font-size:12.5px;font-weight:600;flex:1; }
+    .chv { color:var(--dim);transition:transform .2s; }
+    .sg-body { padding:11px 13px;font-size:12.5px;line-height:1.65;display:none; }
+    .sg-body p { color:var(--dim);margin-bottom:5px; }
+    .sg-body strong { color:var(--text); }
+    .dl { font-size:11px;color:var(--primary);text-decoration:none;display:inline-flex;align-items:center;gap:4px;margin-top:4px; }
+    .dl:hover{text-decoration:underline}
+    .no-issues { text-align:center;padding:28px;color:var(--success);font-size:14px;font-weight:600; }
+
+    /* COST */
+    .cost-grid { display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:18px; }
+    .cc { background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px; }
+    .cc .cl { font-size:10.5px;color:var(--dim);margin-bottom:4px; }
+    .cc .cv { font-size:20px;font-weight:800;color:var(--primary); }
+    .cost-note { font-size:11.5px;color:var(--dim);background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:10px 13px;margin-top:10px;line-height:1.6; }
+    .chart-wrap { margin-top:18px;max-height:220px; }
+
+    /* REWRITTEN SQL */
+    .sql-block { border-radius:8px;overflow:hidden;margin-top:12px; }
+    .sql-block pre { font-size:11.5px;max-height:280px;overflow-y:auto;margin:0; }
+
+    /* SPINNER */
+    .spin { display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:rot .6s linear infinite; }
+    @keyframes rot{to{transform:rotate(360deg)}}
+
+    /* TOAST */
+    #toast { position:fixed;bottom:22px;right:22px;background:var(--bg3);border:1px solid var(--border);padding:11px 16px;border-radius:8px;font-size:12.5px;z-index:999;transform:translateY(80px);opacity:0;transition:all .25s; }
+    #toast.show{transform:translateY(0);opacity:1}
+    #toast.ok{border-color:var(--success);color:var(--success)}
+    #toast.err{border-color:var(--danger);color:var(--danger)}
+
+    /* SCROLLBAR */
+    ::-webkit-scrollbar{width:5px;height:5px}
+    ::-webkit-scrollbar-track{background:var(--bg2)}
+    ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🔍</div>
+  <h1>SQL <span>Analyser</span></h1>
+  <span class="badge">BigQuery</span>
+  <span class="badge badge-warn">Client-side · No Setup Required</span>
+  <div class="sp"></div>
+  <span id="backend-pill" class="pill-off">⚪ Backend offline</span>
+  <button class="btn btn-out" style="margin-left:8px" onclick="clearAll()">Clear</button>
+</header>
+
+<div class="container">
+
+  <!-- ══ LEFT: INPUT ══ -->
+  <div>
+    <div class="panel">
+      <div class="panel-hdr"><span>📝</span> SQL Query Input</div>
+      <div style="padding:16px">
+
+        <textarea id="sql" spellcheck="false"
+          placeholder="-- Paste your BigQuery SQL here, or upload a file below
+SELECT
+  customer_id,
+  COUNT(DISTINCT order_id) AS total_orders,
+  SUM(amount)              AS revenue
+FROM \`project.dataset.orders\`
+WHERE _PARTITIONDATE >= '2024-01-01'
+GROUP BY 1
+ORDER BY revenue DESC
+LIMIT 100"></textarea>
+
+        <!-- File Upload -->
+        <div class="upload-zone" id="drop-zone">
+          <input type="file" id="file-inp" accept=".sql,.txt,.pdf,.xlsx,.xls" onchange="handleFile(this.files[0])">
+          <div class="uz-icon">📂</div>
+          <div class="uz-text">Drop file here or <b>click to browse</b></div>
+          <div class="uz-types">Supports: .sql &nbsp;·&nbsp; .txt &nbsp;·&nbsp; .pdf &nbsp;·&nbsp; .xlsx / .xls</div>
+        </div>
+        <div id="file-info" style="display:none"></div>
+
+        <!-- Config (optional) -->
+        <div class="cfg">
+          <label>GCP Project <span style="color:var(--dim)">(optional)</span></label>
+          <input type="text" id="proj" placeholder="my-gcp-project" />
+          <label class="toggle">
+            <input type="checkbox" id="dry-run">
+            <span>Live BQ Dry-Run</span>
+          </label>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="btn-analyse" onclick="runAnalysis()">
+            ⚡ Analyse Query
+          </button>
+          <button class="btn btn-green" id="btn-report" onclick="exportExcel()" disabled>
+            📊 Export Excel Report
+          </button>
+        </div>
+
+        <div class="samples">
+          <span class="sp-label">Try:</span>
+          <button class="sp-btn" onclick="loadSample('simple')">Simple SELECT</button>
+          <button class="sp-btn" onclick="loadSample('joins')">Multi-JOIN</button>
+          <button class="sp-btn" onclick="loadSample('window')">Window Functions</button>
+          <button class="sp-btn" onclick="loadSample('cte')">CTE + Aggregation</button>
+          <button class="sp-btn" onclick="loadSample('bad')">Anti-patterns</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ RIGHT: RESULTS ══ -->
+  <div>
+    <div class="panel">
+      <div class="tabs">
+        <div class="tab active" onclick="tab('explain')">📖 Explanation <span class="tc" id="tc-e">—</span></div>
+        <div class="tab" onclick="tab('optim')">⚙️ Optimise <span class="tc" id="tc-o">—</span></div>
+        <div class="tab" onclick="tab('cost')">💰 Cost <span class="tc" id="tc-c">—</span></div>
+      </div>
+
+      <div class="tab-pane active" id="pane-explain">
+        <div class="empty" id="emp-e"><div class="ei">📖</div><p>Paste a SQL query and click <strong>Analyse</strong> to get a detailed plain-English explanation of what the query does.</p></div>
+        <div id="out-e" style="display:none"></div>
+      </div>
+
+      <div class="tab-pane" id="pane-optim">
+        <div class="empty" id="emp-o"><div class="ei">⚙️</div><p>BigQuery optimisation suggestions will appear here.</p></div>
+        <div id="out-o" style="display:none"></div>
+      </div>
+
+      <div class="tab-pane" id="pane-cost">
+        <div class="empty" id="emp-c"><div class="ei">💰</div><p>Cost estimate will appear here. Connect your GCP project for an exact dry-run, or get an instant heuristic estimate.</p></div>
+        <div id="out-c" style="display:none"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════════════════
+// SAMPLE QUERIES
+// ════════════════════════════════════════════════════════════════
+const SAMPLES = {
+simple: `-- Simple data retrieval with filtering
+SELECT
+  customer_id,
+  first_name,
+  last_name,
+  email,
+  country
+FROM \`myproject.crm.customers\`
+WHERE country = 'IN'
+  AND status = 'ACTIVE'
+  AND created_at >= '2024-01-01'
+ORDER BY created_at DESC
+LIMIT 500`,
+
+joins: `-- Sales report joining 4 tables
+SELECT
+  o.order_id,
+  c.first_name || ' ' || c.last_name   AS customer_name,
+  p.product_name,
+  p.category,
+  o.quantity,
+  o.unit_price,
+  o.quantity * o.unit_price            AS line_total,
+  s.status                             AS shipment_status
+FROM \`myproject.sales.orders\` AS o
+  INNER JOIN \`myproject.crm.customers\`   AS c ON o.customer_id = c.id
+  INNER JOIN \`myproject.catalog.products\` AS p ON o.product_id  = p.id
+  LEFT  JOIN \`myproject.logistics.shipments\` AS s ON o.order_id = s.order_id
+WHERE o._PARTITIONDATE >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)
+  AND o.status = 'COMPLETED'
+ORDER BY line_total DESC
+LIMIT 1000`,
+
+window: `-- Customer revenue ranking with window functions
+SELECT
+  user_id,
+  event_date,
+  revenue,
+  SUM(revenue)    OVER (PARTITION BY user_id ORDER BY event_date
+                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+                                               AS cumulative_revenue,
+  AVG(revenue)    OVER (PARTITION BY user_id) AS avg_revenue,
+  ROW_NUMBER()    OVER (PARTITION BY user_id ORDER BY revenue DESC)
+                                               AS rank_by_revenue,
+  LAG(revenue, 1) OVER (PARTITION BY user_id ORDER BY event_date)
+                                               AS prev_day_revenue
+FROM \`myproject.analytics.daily_events\`
+WHERE event_date BETWEEN '2024-01-01' AND '2024-12-31'
+  AND event_type = 'PURCHASE'`,
+
+cte: `-- Monthly top-5 regions using CTEs
+WITH
+monthly_sales AS (
+  SELECT
+    DATE_TRUNC(order_date, MONTH)  AS month,
+    region,
+    SUM(amount)                    AS total_sales,
+    COUNT(DISTINCT customer_id)    AS unique_customers
+  FROM \`myproject.sales.orders\`
+  WHERE _PARTITIONDATE >= '2024-01-01'
+    AND status != 'CANCELLED'
+  GROUP BY 1, 2
+),
+ranked AS (
+  SELECT
+    *,
+    RANK() OVER (PARTITION BY month ORDER BY total_sales DESC) AS rank
+  FROM monthly_sales
+)
+SELECT
+  month,
+  region,
+  total_sales,
+  unique_customers,
+  rank
+FROM ranked
+WHERE rank <= 5
+ORDER BY month, rank`,
+
+bad: `-- ⚠️ Anti-pattern example (intentional issues)
+SELECT *
+FROM (
+  SELECT *
+  FROM \`myproject.raw.transactions\`
+  WHERE transaction_type = 'PURCHASE'
+  ORDER BY transaction_date DESC
+)
+WHERE amount > 100
+  AND customer_id NOT IN (
+    SELECT DISTINCT customer_id
+    FROM \`myproject.crm.blacklist\`
+  )
+  AND DATE(transaction_date) = '2024-06-01'
+GROUP BY transaction_id, customer_id, amount, transaction_date`
+};
+
+function loadSample(k){ document.getElementById('sql').value = SAMPLES[k]; toast('Sample loaded','ok'); }
+
+// ════════════════════════════════════════════════════════════════
+// JS SQL PARSER  (regex-based, no backend required)
+// ════════════════════════════════════════════════════════════════
+function cleanSQL(s){
+  return s.replace(/--[^\n]*/g,'').replace(/\/\*[\s\S]*?\*\//g,'').trim().replace(/;$/,'');
+}
+
+function parseSQL(raw){
+  const sql = cleanSQL(raw);
+  const u   = sql.toUpperCase();
+  const p   = {};
+
+  // Query type
+  for(const qt of ['MERGE','INSERT','UPDATE','DELETE','CREATE','DROP','ALTER','TRUNCATE','SELECT']){
+    if(new RegExp(`\\b${qt}\\b`).test(u)){ p.type = qt; break; }
+  }
+  p.type = p.type || 'SELECT';
+
+  // CTEs
+  p.ctes = [];
+  if(u.startsWith('WITH')){
+    const m = [...sql.matchAll(/(\w+)\s+AS\s*\(/gi)];
+    p.ctes = m.map(x=>x[1]).filter(n=>!/SELECT|FROM|WHERE|JOIN|GROUP|ORDER|HAVING|LIMIT/i.test(n));
+  }
+
+  // SELECT columns
+  p.selectStar = false;
+  p.columns = [];
+  const selM = sql.match(/\bSELECT\b([\s\S]*?)\bFROM\b/i);
+  if(selM){
+    const raw2 = selM[1].trim();
+    if(/^\*$/.test(raw2.trim()) || /^(\w+\.)?\*$/.test(raw2.trim())){
+      p.selectStar = true; p.columns = ['*'];
+    } else {
+      p.columns = splitTopLevel(raw2).map(c=>c.trim()).filter(Boolean);
+    }
+  }
+
+  // FROM tables
+  p.tables = [];
+  for(const m of sql.matchAll(/\b(?:FROM|JOIN)\s+([\w.`"[\]]+(?:\s+(?:AS\s+)?\w+)?)/gi)){
+    const t = m[1].split(/\s+/)[0].replace(/[`"[\]]/g,'');
+    if(!/^(SELECT|WITH|LATERAL|UNNEST)$/i.test(t)) p.tables.push(t);
+  }
+  p.tables = [...new Set(p.tables)];
+
+  // JOINs
+  p.joins = [];
+  for(const m of sql.matchAll(/\b((?:LEFT\s+OUTER?|RIGHT\s+OUTER?|FULL\s+OUTER?|INNER|CROSS|LEFT|RIGHT|FULL)?\s*JOIN)\s+([\w.`"[\]]+)(?:\s+(?:AS\s+)?(\w+))?\s*(?:ON\s+(.*?))?(?=\s+(?:LEFT|RIGHT|FULL|INNER|CROSS|WHERE|GROUP|ORDER|LIMIT|HAVING|$))/gi)){
+    p.joins.push({
+      type: m[1].replace(/\s+/g,' ').trim().toUpperCase(),
+      table: m[2].replace(/[`"[\]]/g,''),
+      alias: m[3]||'',
+      on: (m[4]||'').trim().slice(0,120)
+    });
+  }
+
+  // WHERE
+  p.where = [];
+  const wm = sql.match(/\bWHERE\b([\s\S]*?)(?=\bGROUP\b|\bHAVING\b|\bORDER\b|\bLIMIT\b|\bUNION\b|$)/i);
+  if(wm) p.where = wm[1].split(/\bAND\b|\bOR\b/i).map(c=>c.trim()).filter(c=>c && c.length>1).slice(0,8);
+
+  // GROUP BY
+  p.groupBy = [];
+  const gm = sql.match(/\bGROUP\s+BY\b([\s\S]*?)(?=\bHAVING\b|\bORDER\b|\bLIMIT\b|$)/i);
+  if(gm) p.groupBy = gm[1].split(',').map(c=>c.trim()).filter(Boolean);
+
+  // HAVING
+  p.having = '';
+  const hm = sql.match(/\bHAVING\b([\s\S]*?)(?=\bORDER\b|\bLIMIT\b|$)/i);
+  if(hm) p.having = hm[1].trim().slice(0,200);
+
+  // ORDER BY
+  p.orderBy = [];
+  const om = sql.match(/\bORDER\s+BY\b([\s\S]*?)(?=\bLIMIT\b|$)/i);
+  if(om) p.orderBy = om[1].split(',').map(c=>c.trim()).filter(Boolean).slice(0,6);
+
+  // LIMIT
+  p.limit = null;
+  const lm = sql.match(/\bLIMIT\s+(\d+)/i);
+  if(lm) p.limit = parseInt(lm[1]);
+
+  // Aggregates
+  const AGG = ['COUNT','SUM','AVG','MAX','MIN','STDDEV','VARIANCE','APPROX_COUNT_DISTINCT','COUNTIF','ARRAY_AGG','STRING_AGG'];
+  p.aggs = AGG.filter(a=>new RegExp(`\\b${a}\\s*\\(`,'i').test(sql));
+
+  // Window functions
+  p.windows = [];
+  if(/\bOVER\s*\(/i.test(sql)){
+    for(const w of ['ROW_NUMBER','RANK','DENSE_RANK','LAG','LEAD','NTILE','FIRST_VALUE','LAST_VALUE','CUME_DIST','PERCENT_RANK']){
+      if(new RegExp(`\\b${w}\\s*\\(`,'i').test(sql)) p.windows.push(w);
+    }
+    if(!p.windows.length) p.windows.push('Aggregate OVER window');
+  }
+
+  // Subqueries
+  p.subqueries = (sql.match(/\(\s*SELECT\b/gi)||[]).length;
+
+  // Special BQ features
+  p.hasUnion       = /\bUNION\b/i.test(sql);
+  p.hasDistinct    = /\bSELECT\s+DISTINCT\b/i.test(sql);
+  p.hasPartFilter  = /_PARTITIONTIME|_PARTITIONDATE/i.test(sql);
+  p.hasDateFilter  = /\b(DATE_TRUNC|DATE_SUB|DATE_ADD|CURRENT_DATE|TIMESTAMP_TRUNC)\b/i.test(sql);
+  p.hasCrossJoin   = /\bCROSS\s+JOIN\b/i.test(sql);
+  p.hasNotIn       = /\bNOT\s+IN\s*\(\s*SELECT/i.test(sql);
+  p.countDistinct  = /\bCOUNT\s*\(\s*DISTINCT/i.test(sql);
+
+  return p;
+}
+
+// Split comma list respecting parentheses depth
+function splitTopLevel(str){
+  const parts=[]; let depth=0, cur='';
+  for(const ch of str){
+    if(ch==='(') depth++;
+    else if(ch===')') depth--;
+    if(ch===',' && depth===0){ parts.push(cur); cur=''; }
+    else cur+=ch;
+  }
+  if(cur.trim()) parts.push(cur);
+  return parts;
+}
+
+// ════════════════════════════════════════════════════════════════
+// SQL EXPLAINER
+// ════════════════════════════════════════════════════════════════
+function explainSQL(p, rawSQL){
+  const purpose = inferPurpose(p);
+  const clauses = buildClauseExplanations(p, rawSQL);
+  const keywords = getKeywordGlossary(p);
+  const score = complexityScore(p);
+  const label = complexityLabel(score);
+  return { purpose, clauses, keywords, score, label };
+}
+
+function inferPurpose(p){
+  const t = p.type;
+  if(t==='INSERT') return 'This is a <b>data insertion</b> query — it writes new rows into a table.';
+  if(t==='UPDATE') return 'This is a <b>data modification</b> query — it updates existing rows in a table.';
+  if(t==='DELETE') return 'This is a <b>data deletion</b> query — it removes rows from a table.';
+  if(t==='CREATE') return 'This is a <b>DDL (Data Definition Language)</b> statement — it creates a new table or view.';
+  if(t==='MERGE')  return 'This is an <b>upsert/merge</b> operation — it inserts or updates rows depending on whether a match is found.';
+
+  // SELECT — determine sub-purpose
+  const hasAgg = p.aggs.length>0, hasGrp = p.groupBy.length>0;
+  const hasWin = p.windows.length>0, hasJoin = p.joins.length>0;
+  const hasCTE = p.ctes.length>0, hasSub = p.subqueries>0;
+
+  let purpose = '';
+  if(hasCTE && (hasWin||hasAgg)){
+    purpose = `This is a <b>complex multi-step analytical query</b> that uses ${p.ctes.length} CTE(s) to build intermediate result sets`;
+    if(hasWin) purpose += `, applies window/ranking functions`;
+    if(hasAgg && hasGrp) purpose += `, and aggregates data into summary rows`;
+    purpose += '.';
+  } else if(hasWin){
+    purpose = `This is an <b>analytical/window function query</b> — it computes running totals, rankings, or lag/lead values across partitioned sets of rows <em>without collapsing them into groups</em>.`;
+  } else if(hasAgg && hasGrp){
+    const tables = p.tables.slice(0,2).join(' and ');
+    purpose = `This is a <b>data aggregation and summarisation query</b>. It groups records from ${tables||'the source table'} and applies aggregate functions (${p.aggs.join(', ')}) to produce summary metrics per group.`;
+  } else if(hasCTE||hasSub>1){
+    purpose = `This is a <b>multi-step data transformation query</b>. It uses ${hasCTE?`${p.ctes.length} CTE(s)`:'nested subqueries'} to build intermediate result sets before producing the final output.`;
+  } else if(hasJoin && hasAgg){
+    purpose = `This is a <b>data enrichment and aggregation query</b>. It joins ${p.tables.length} tables to combine related data, then aggregates (${p.aggs.join(', ')}) it into summary rows.`;
+  } else if(hasJoin){
+    purpose = `This is a <b>data enrichment query</b>. It joins ${p.tables.length} tables (${p.tables.slice(0,3).map(t=>`<code>${t}</code>`).join(', ')}) to combine related information into a single result set.`;
+  } else {
+    purpose = `This is a <b>data retrieval query</b>. It reads${p.selectStar?' all columns from':' selected columns from'} ${p.tables[0]?`<code>${p.tables[0]}</code>`:'the source table'}${p.where.length?`, filtering by ${p.where.length} condition(s)`:''}.`;
+  }
+  return purpose;
+}
+
+function buildClauseExplanations(p, rawSQL){
+  const clauses = [];
+
+  // WITH / CTEs
+  if(p.ctes.length){
+    clauses.push({
+      kw:'WITH (CTE)',
+      icon:'🔗',
+      body: `Defines ${p.ctes.length} reusable <b>Common Table Expression(s)</b>: <code>${p.ctes.join('</code>, <code>')}</code>. CTEs act like named sub-queries that can be referenced in the main query — they improve readability and allow BigQuery to optimise execution.`
+    });
+  }
+
+  // SELECT
+  if(p.type==='SELECT'){
+    let colDesc = '';
+    if(p.selectStar){
+      colDesc = `⚠️ <b>SELECT *</b> — retrieves <em>all columns</em> from the source. This is convenient but <b>expensive in BigQuery</b> because it scans every column, even those you don't need. Best practice: list only the columns you require.`;
+    } else {
+      const cnt = p.columns.length;
+      const shown = p.columns.slice(0,6);
+      const extras = cnt>6 ? `… and ${cnt-6} more` : '';
+      const colList = shown.map(c=>{
+        const agg = c.match(/^(COUNT|SUM|AVG|MAX|MIN|APPROX_COUNT_DISTINCT|COUNTIF|STDDEV|VARIANCE|STRING_AGG|ARRAY_AGG)\s*\(/i);
+        if(agg) return `<li><code>${esc(c.length>60?c.slice(0,60)+'…':c)}</code> — <em>aggregate: ${agg[1].toUpperCase()} reduces many rows to a single calculated value</em></li>`;
+        const win = /\bOVER\s*\(/i.test(c);
+        if(win) return `<li><code>${esc(c.length>60?c.slice(0,60)+'…':c)}</code> — <em>window function: computed across a partition of rows</em></li>`;
+        const calc = /[\+\-\*\/]/.test(c) && !/\bAS\b/i.test(c.split(/\*\(/)[0]);
+        if(calc) return `<li><code>${esc(c.length>50?c.slice(0,50)+'…':c)}</code> — <em>calculated expression</em></li>`;
+        return `<li><code>${esc(c.length>60?c.slice(0,60)+'…':c)}</code></li>`;
+      }).join('');
+      colDesc = `Selects <b>${cnt} column(s)</b>:<ul style="margin-top:6px">${colList}${extras?`<li><em>${extras}</em></li>`:''}</ul>`;
+    }
+    clauses.push({ kw:'SELECT', icon:'📋', body: colDesc });
+  }
+
+  // FROM
+  if(p.tables.length){
+    const primary = p.tables[0];
+    clauses.push({
+      kw:'FROM',
+      icon:'🗄️',
+      body: `Reads data from <code>${primary}</code>${p.tables.length>1?` (primary source — additional tables joined below)`:''}. ${isBQTable(primary)?`This is a fully-qualified <b>BigQuery table</b> in the format <em>project.dataset.table</em>.`:''}`
+    });
+  }
+
+  // JOINs
+  for(const j of p.joins){
+    const desc = joinDesc(j.type);
+    clauses.push({
+      kw: j.type,
+      icon: '🔀',
+      body: `<b>${j.type}</b> with <code>${j.table}</code>${j.alias?' (alias: '+j.alias+')':''}. ${desc}${j.on?` <br>Join condition: <code>${esc(j.on)}</code>`:''}`
+    });
+  }
+
+  // WHERE
+  if(p.where.length){
+    const condList = p.where.map(c=>{
+      let note = '';
+      if(/_PARTITIONDATE|_PARTITIONTIME/i.test(c)) note = ' <em>(partition filter ✅ — reduces bytes scanned)</em>';
+      else if(/\bDATE\s*\(/i.test(c)) note = ' <em>(⚠️ function on column may prevent partition pruning)</em>';
+      else if(/\bIN\b/i.test(c)) note = ' <em>(IN filter)</em>';
+      else if(/\bLIKE\b/i.test(c)) note = ' <em>(pattern match)</em>';
+      else if(/\bBETWEEN\b/i.test(c)) note = ' <em>(range filter)</em>';
+      else if(/\bIS\s+NULL\b/i.test(c)) note = ' <em>(null check)</em>';
+      return `<li><code>${esc(c.length>100?c.slice(0,100)+'…':c)}</code>${note}</li>`;
+    }).join('');
+    clauses.push({
+      kw:'WHERE',
+      icon:'🔎',
+      body:`Filters rows using <b>${p.where.length} condition(s)</b>. Only rows matching ALL conditions (joined by AND/OR) are included in the result:<ul style="margin-top:6px">${condList}</ul>`
+    });
+  }
+
+  // GROUP BY
+  if(p.groupBy.length){
+    clauses.push({
+      kw:'GROUP BY',
+      icon:'📦',
+      body: `Groups the result set by <code>${p.groupBy.slice(0,5).map(g=>esc(g)).join('</code>, <code>')}</code>. <b>Why?</b> When aggregate functions (like SUM, COUNT, AVG) are used, GROUP BY defines how rows are bucketed — one output row is produced per unique combination of the grouping columns.`
+    });
+  }
+
+  // HAVING
+  if(p.having){
+    clauses.push({
+      kw:'HAVING',
+      icon:'🔬',
+      body: `Post-aggregation filter: <code>${esc(p.having)}</code>. <b>HAVING vs WHERE</b>: WHERE filters individual rows <em>before</em> grouping; HAVING filters <em>aggregated groups</em> after GROUP BY has been applied.`
+    });
+  }
+
+  // Window functions summary
+  if(p.windows.length){
+    clauses.push({
+      kw:'OVER (Window)',
+      icon:'🪟',
+      body: `Uses <b>${p.windows.length} window function(s)</b>: <code>${p.windows.join('</code>, <code>')}</code>. Window functions compute values across a "window" (partition) of related rows <em>without collapsing them</em> into a single group row — unlike GROUP BY. They are ideal for rankings, running totals, and period-over-period comparisons.`
+    });
+  }
+
+  // Subqueries
+  if(p.subqueries>0){
+    clauses.push({
+      kw:'Subquery',
+      icon:'🪆',
+      body: `Contains <b>${p.subqueries} nested subquer${p.subqueries>1?'ies':'y'}</b> (SELECT inside parentheses). BigQuery executes each subquery before the outer query. Consider refactoring subqueries into CTEs (<code>WITH ...</code>) for better readability and potential performance gains.`
+    });
+  }
+
+  // ORDER BY
+  if(p.orderBy.length){
+    clauses.push({
+      kw:'ORDER BY',
+      icon:'↕️',
+      body: `Sorts the final result by: <code>${p.orderBy.slice(0,4).map(c=>esc(c)).join('</code>, <code>')}</code>. Note: <b>ORDER BY is expensive</b> in BigQuery because it triggers a full sort across all slots. Avoid it in subqueries or CTEs — apply only at the outermost level.`
+    });
+  }
+
+  // LIMIT
+  if(p.limit!==null){
+    clauses.push({
+      kw:'LIMIT',
+      icon:'✂️',
+      body: `Returns at most <b>${p.limit.toLocaleString()} rows</b>. ⚠️ In BigQuery, LIMIT does <em>not</em> reduce bytes scanned — the full query executes first. Use it for display/development purposes only.`
+    });
+  }
+
+  // UNION
+  if(p.hasUnion){
+    clauses.push({
+      kw:'UNION',
+      icon:'🔗',
+      body: `Combines multiple result sets vertically (stacks rows). <code>UNION ALL</code> keeps duplicates (faster); <code>UNION DISTINCT</code> removes duplicates (requires an extra de-dup pass).`
+    });
+  }
+
+  return clauses;
+}
+
+function joinDesc(type){
+  if(/INNER|^\s*JOIN/.test(type)) return 'Returns only rows that have matching values in <em>both</em> tables.';
+  if(/LEFT/.test(type))  return 'Returns <em>all rows from the left table</em> + matching rows from the right. Non-matching right rows appear as NULL.';
+  if(/RIGHT/.test(type)) return 'Returns <em>all rows from the right table</em> + matching rows from the left.';
+  if(/FULL/.test(type))  return 'Returns <em>all rows from both tables</em>. Non-matching rows from either side appear as NULL.';
+  if(/CROSS/.test(type)) return '⚠️ <b>Cartesian product</b> — every row from the left table is combined with every row from the right. Can produce enormous result sets!';
+  return '';
+}
+
+function isBQTable(t){ return (t.match(/\./g)||[]).length>=2 || t.includes('`'); }
+
+function getKeywordGlossary(p){
+  const kws = [];
+  if(p.aggs.includes('COUNT')) kws.push({ k:'COUNT()', d:'Counts the number of rows or non-NULL values. COUNT(*) counts all rows; COUNT(col) skips NULLs.' });
+  if(p.aggs.includes('SUM'))   kws.push({ k:'SUM()', d:'Adds up all values in a column for each group.' });
+  if(p.aggs.includes('AVG'))   kws.push({ k:'AVG()', d:'Computes the arithmetic mean (sum ÷ count) of a column per group.' });
+  if(p.aggs.includes('MAX'))   kws.push({ k:'MAX()', d:'Returns the highest value in a column per group.' });
+  if(p.aggs.includes('MIN'))   kws.push({ k:'MIN()', d:'Returns the lowest value in a column per group.' });
+  if(p.aggs.includes('APPROX_COUNT_DISTINCT')) kws.push({ k:'APPROX_COUNT_DISTINCT()', d:'Fast, approximate COUNT(DISTINCT) — ~98% accurate, much cheaper for large tables.' });
+  if(p.countDistinct) kws.push({ k:'COUNT(DISTINCT)', d:'Counts unique non-NULL values. Exact but expensive; consider APPROX_COUNT_DISTINCT for large tables.' });
+  if(p.windows.includes('ROW_NUMBER')) kws.push({ k:'ROW_NUMBER()', d:'Assigns a sequential integer (1, 2, 3…) to each row within its partition, ordered by the specified column.' });
+  if(p.windows.includes('RANK'))  kws.push({ k:'RANK()', d:'Like ROW_NUMBER but tied values get the same rank, and the next rank skips numbers (1, 2, 2, 4…).' });
+  if(p.windows.includes('DENSE_RANK'))  kws.push({ k:'DENSE_RANK()', d:'Like RANK but without gaps (1, 2, 2, 3…).' });
+  if(p.windows.includes('LAG'))   kws.push({ k:'LAG()', d:'Accesses the value of a column from the previous row in the window partition — useful for period-over-period comparisons.' });
+  if(p.windows.includes('LEAD'))  kws.push({ k:'LEAD()', d:'Accesses the value from the next row in the partition.' });
+  if(p.hasPartFilter) kws.push({ k:'_PARTITIONDATE / _PARTITIONTIME', d:'BigQuery pseudo-columns that filter on partition boundaries. Using them reduces bytes scanned and query cost.' });
+  if(p.hasDateFilter) kws.push({ k:'DATE_TRUNC / DATE_SUB / TIMESTAMP_TRUNC', d:'BigQuery date functions for rounding, shifting, or truncating date/timestamp values.' });
+  if(p.ctes.length)   kws.push({ k:'WITH (CTE)', d:'Common Table Expression — a named temporary result set defined at the top of the query. Improves readability and can be referenced multiple times.' });
+  if(p.hasDistinct)   kws.push({ k:'DISTINCT', d:'Eliminates duplicate rows from the result set. Triggers a shuffle operation — use only when necessary.' });
+  return kws;
+}
+
+function complexityScore(p){
+  return p.joins.length*2 + p.subqueries*3 + p.aggs.length + p.windows.length*2 + p.ctes.length + p.groupBy.length + (p.selectStar?1:0);
+}
+function complexityLabel(s){
+  if(s<=3) return 'Simple';
+  if(s<=8) return 'Moderate';
+  if(s<=15) return 'Complex';
+  return 'Very Complex';
+}
+
+// ════════════════════════════════════════════════════════════════
+// OPTIMIZER (rule-based, pure JS)
+// ════════════════════════════════════════════════════════════════
+const RULES = [
+  { id:'R001',cat:'Cost',    sev:'Critical',title:'Avoid SELECT *',
+    desc:'SELECT * reads all columns including unused ones, scanning more bytes and inflating query cost in BigQuery.',
+    fix:'Replace SELECT * with explicit column names.',
+    docs:'https://cloud.google.com/bigquery/docs/best-practices-costs#avoid_select_',
+    test:p=>p.selectStar },
+  { id:'R002',cat:'Performance',sev:'Critical',title:'Missing Partition Filter',
+    desc:'Querying a partitioned table without filtering on the partition column scans the entire table — very expensive.',
+    fix:'Add a WHERE clause filtering on _PARTITIONDATE, _PARTITIONTIME, or your custom partition column (e.g., event_date >= \'2024-01-01\').',
+    docs:'https://cloud.google.com/bigquery/docs/querying-partitioned-tables',
+    test:(p,s)=>!/_PARTITIONTIME|_PARTITIONDATE/i.test(s) && !/DATE_SUB|DATE_TRUNC|TIMESTAMP_TRUNC/i.test(s) && p.tables.length>0 },
+  { id:'R003',cat:'Performance',sev:'Warning',title:'Subquery Instead of CTE',
+    desc:'Nested subqueries reduce readability and may hinder query plan optimisation.',
+    fix:'Refactor subqueries into WITH clauses (CTEs) for clarity and better BigQuery optimisation.',
+    docs:'https://cloud.google.com/bigquery/docs/reference/standard-sql/query-syntax#with_clause',
+    test:(p,s)=>p.subqueries>0 && !s.trim().toUpperCase().startsWith('WITH') },
+  { id:'R004',cat:'Cost',   sev:'Warning',title:'Use APPROX_COUNT_DISTINCT',
+    desc:'COUNT(DISTINCT col) is exact but expensive on large tables. APPROX_COUNT_DISTINCT is ~98% accurate and far cheaper.',
+    fix:'Replace COUNT(DISTINCT col) with APPROX_COUNT_DISTINCT(col) unless exact counts are mandatory.',
+    docs:'https://cloud.google.com/bigquery/docs/reference/standard-sql/approximate_aggregate_functions',
+    test:p=>p.countDistinct },
+  { id:'R005',cat:'Performance',sev:'Critical',title:'CROSS JOIN Detected',
+    desc:'CROSS JOINs produce a Cartesian product (every row × every row). This can explode result sizes exponentially.',
+    fix:'Verify the CROSS JOIN is intentional. If joining for a lookup, use a conditional JOIN with an ON clause instead.',
+    docs:'https://cloud.google.com/bigquery/docs/best-practices-performance-input',
+    test:p=>p.hasCrossJoin },
+  { id:'R006',cat:'Best Practice',sev:'Warning',title:'ORDER BY in Subquery',
+    desc:'ORDER BY inside a subquery or CTE is meaningless in BigQuery (result order is non-deterministic) and wastes resources.',
+    fix:'Remove ORDER BY from subqueries. Apply it only at the outermost query level.',
+    docs:'https://cloud.google.com/bigquery/docs/best-practices-performance-compute',
+    test:(p,s)=>/\(\s*SELECT[\s\S]*?ORDER\s+BY/i.test(s) },
+  { id:'R007',cat:'Cost',   sev:'Info',title:'No LIMIT Clause',
+    desc:'Without LIMIT, queries return (and you pay for) the full result set during development and exploration.',
+    fix:'Add LIMIT 1000 during development. Note: LIMIT doesn\'t reduce bytes scanned in BigQuery.',
+    docs:'https://cloud.google.com/bigquery/docs/best-practices-costs',
+    test:p=>p.limit===null },
+  { id:'R008',cat:'Performance',sev:'Warning',title:'Avoid NOT IN with Subquery',
+    desc:'NOT IN with a subquery is slow and can return unexpected results when NULLs are present.',
+    fix:'Replace NOT IN (SELECT ...) with NOT EXISTS(...) or a LEFT JOIN ... WHERE key IS NULL pattern.',
+    docs:'https://cloud.google.com/bigquery/docs/best-practices-performance-compute',
+    test:p=>p.hasNotIn },
+  { id:'R009',cat:'Performance',sev:'Warning',title:'Function on Partition Column',
+    desc:'Wrapping a partition column in a function (e.g., DATE(ts) = ...) prevents BigQuery from pruning partitions.',
+    fix:'Filter on the raw column value: use ts >= \'2024-01-01\' instead of DATE(ts) = \'2024-01-01\'.',
+    docs:'https://cloud.google.com/bigquery/docs/querying-partitioned-tables',
+    test:(p,s)=>/DATE\s*\([^)]*(?:timestamp|ts|created|updated|event)/i.test(s) },
+  { id:'R010',cat:'Best Practice',sev:'Info',title:'SELECT DISTINCT',
+    desc:'SELECT DISTINCT triggers a full shuffle across all slots to deduplicate results.',
+    fix:'Ensure DISTINCT is truly needed. If deduplicating after a JOIN, fix the JOIN logic instead.',
+    docs:'',
+    test:p=>p.hasDistinct },
+  { id:'R011',cat:'Cost',   sev:'Info',title:'Multiple JOINs — Verify Clustering',
+    desc:'Queries with multiple JOINs benefit greatly from clustering on join keys.',
+    fix:'Ensure JOIN columns are clustering keys in BigQuery to reduce bytes scanned.',
+    docs:'https://cloud.google.com/bigquery/docs/clustered-tables',
+    test:p=>p.joins.length>=2 },
+];
+
+function optimiseSQL(p, rawSQL){
+  const sql = cleanSQL(rawSQL);
+  const triggered = RULES.filter(r=>r.test(p,sql));
+  const rewritten = rewriteSQL(sql, triggered);
+  return {
+    total: triggered.length,
+    critical: triggered.filter(r=>r.sev==='Critical').length,
+    warnings: triggered.filter(r=>r.sev==='Warning').length,
+    info:     triggered.filter(r=>r.sev==='Info').length,
+    rules: triggered,
+    rewritten
+  };
+}
+
+function rewriteSQL(sql, rules){
+  let s = sql;
+  if(rules.find(r=>r.id==='R004'))
+    s = s.replace(/\bCOUNT\s*\(\s*DISTINCT\s+(\w[\w.]*)\s*\)/gi,'APPROX_COUNT_DISTINCT($1)');
+  if(rules.find(r=>r.id==='R003') && !s.trim().toUpperCase().startsWith('WITH'))
+    s = '-- TODO: Consider refactoring subqueries into CTEs\n-- WITH my_cte AS (\n--   <move subquery here>\n-- )\n' + s;
+  return s;
+}
+
+// ════════════════════════════════════════════════════════════════
+// COST ESTIMATOR (heuristic, no backend needed)
+// ════════════════════════════════════════════════════════════════
+const COST_PER_TB = 6.25;
+
+function estimateCost(p, rawSQL){
+  const joinFactor = p.joins.length * 200;
+  const starFactor = p.selectStar ? 400 : 0;
+  const subFactor  = p.subqueries * 150;
+  const windowFactor = p.windows.length * 100;
+  const tokens   = rawSQL.split(/\s+/).length;
+  const bytesGB  = 0.3 + joinFactor/1024 + starFactor/1024 + subFactor/1024 + windowFactor/1024 + tokens*0.0004;
+  const bytes    = Math.round(bytesGB * 1024**3);
+  const costUSD  = (bytes / 1024**4) * COST_PER_TB;
+
+  return {
+    bytes,
+    human: fmtBytes(bytes),
+    costUSD: costUSD.toFixed(6),
+    costDisplay: costUSD < 0.01 ? `$${costUSD.toFixed(5)}` : `$${costUSD.toFixed(3)}`,
+    note: '⚠️ Heuristic estimate (no GCP credentials). Set GCP Project + enable Live BQ Dry-Run for exact bytes processed.',
+    isLive: false
+  };
+}
+
+async function liveEstimate(sql, projectId){
+  try {
+    const r = await fetch('/api/analyse', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ sql, project_id: projectId, run_dry_run: true }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if(!r.ok) throw new Error('API error');
+    const d = await r.json();
+    return { ...d.cost, isLive: true };
+  } catch(e){
+    return null;
+  }
+}
+
+function fmtBytes(b){
+  if(b<1024) return b+'B';
+  if(b<1024**2) return (b/1024).toFixed(1)+' KB';
+  if(b<1024**3) return (b/1024**2).toFixed(1)+' MB';
+  if(b<1024**4) return (b/1024**3).toFixed(2)+' GB';
+  return (b/1024**4).toFixed(3)+' TB';
+}
+
+// ════════════════════════════════════════════════════════════════
+// RENDER FUNCTIONS
+// ════════════════════════════════════════════════════════════════
+function renderExplain(exp){
+  const cxClass = 'cx-'+exp.label.replace(' ','');
+  let html = `
+    <div class="${cxClass} cx-badge">
+      ${{Simple:'✅',Moderate:'🟡',Complex:'🔴','Very Complex':'🔴'}[exp.label]||'🔴'} ${exp.label} Query &nbsp;·&nbsp; Score: ${exp.score}
+    </div>
+    <div class="purpose-box">
+      <div class="pb-label">🎯 Main Purpose</div>
+      <div class="pb-text">${exp.purpose}</div>
+    </div>`;
+
+  for(const c of exp.clauses){
+    html += `
+      <div class="clause-section">
+        <div class="clause-title">
+          <span>${c.icon}</span>
+          <span class="clause-kw">${c.kw}</span>
+        </div>
+        <div class="clause-body">${c.body}</div>
+      </div>`;
+  }
+
+  if(exp.keywords.length){
+    html += `<div class="clause-section">
+      <div class="clause-title"><span>📚</span><span class="clause-kw">SQL Keywords Used</span></div>
+      <div class="kw-grid">`;
+    for(const kw of exp.keywords){
+      html += `<div class="kw-chip"><span class="kn">${esc(kw.k)}</span><span class="kd">${kw.d}</span></div>`;
+    }
+    html += `</div></div>`;
+  }
+
+  show('e', html, exp.label);
+}
+
+function renderOptim(opt){
+  let html = `<div class="score-row">
+    <div class="sc sc-t"><div class="n">${opt.total}</div><div class="l">Total Issues</div></div>
+    <div class="sc sc-c"><div class="n">${opt.critical}</div><div class="l">Critical</div></div>
+    <div class="sc sc-w"><div class="n">${opt.warnings}</div><div class="l">Warnings</div></div>
+    <div class="sc sc-i"><div class="n">${opt.info}</div><div class="l">Info</div></div>
+  </div>`;
+
+  if(!opt.rules.length){
+    html += `<div class="no-issues">✅ No issues detected — query follows BigQuery best practices!</div>`;
+  } else {
+    opt.rules.forEach((r,i)=>{
+      html += `<div class="sg">
+        <div class="sg-hdr" onclick="toggle(${i})">
+          <span class="sev sev-${r.sev}">${r.sev}</span>
+          <span class="cat">${r.cat}</span>
+          <span class="sg-title">${r.title}</span>
+          <span class="chv" id="chv-${i}">▼</span>
+        </div>
+        <div class="sg-body" id="sb-${i}">
+          <p>${r.desc}</p>
+          <p><strong>✅ Fix: </strong>${r.fix}</p>
+          ${r.docs?`<a class="dl" href="${r.docs}" target="_blank">📖 BigQuery Docs ↗</a>`:''}
+        </div>
+      </div>`;
+    });
+  }
+
+  if(opt.rewritten && opt.rules.length){
+    html += `<div style="margin-top:16px">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim);margin-bottom:7px;">⚡ Suggested Rewrite</div>
+      <div class="sql-block"><pre><code class="language-sql">${esc(opt.rewritten)}</code></pre></div>
+    </div>`;
+  }
+
+  show('o', html, opt.total);
+  document.querySelectorAll('#out-o pre code').forEach(b=>hljs.highlightElement(b));
+}
+
+let _costChart = null;
+function renderCost(cost){
+  const bGB = (cost.bytes||0)/1024**3;
+  const html = `
+    <div class="cost-grid">
+      <div class="cc"><div class="cl">Estimated Cost</div><div class="cv">${cost.costDisplay||cost.estimated_cost_display||'—'}</div></div>
+      <div class="cc"><div class="cl">Data Scanned</div><div class="cv">${cost.human||cost.bytes_processed_human||'—'}</div></div>
+      <div class="cc"><div class="cl">Estimate Type</div><div class="cv" style="font-size:13px">${cost.isLive?'🟢 Live Dry-Run':'🟡 Heuristic'}</div></div>
+      <div class="cc"><div class="cl">On-demand Rate</div><div class="cv" style="font-size:13px">$6.25 / TB</div></div>
+    </div>
+    <div class="cost-note">${cost.note||''}</div>
+    <div class="chart-wrap"><canvas id="cost-chart"></canvas></div>`;
+
+  show('c', html, cost.costDisplay||cost.estimated_cost_display||'—');
+
+  if(_costChart){ _costChart.destroy(); _costChart=null; }
+  const ctx = document.getElementById('cost-chart').getContext('2d');
+  _costChart = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels:['Your Query','100 MB','1 GB','10 GB','100 GB','1 TB'],
+      datasets:[{
+        label:'Data Scanned (GB)',
+        data:[bGB,0.1,1,10,100,1024],
+        backgroundColor:['rgba(79,142,247,.8)','rgba(72,187,120,.5)','rgba(72,187,120,.5)','rgba(237,137,54,.5)','rgba(252,92,92,.5)','rgba(252,92,92,.5)'],
+        borderColor:['#4f8ef7','#48bb78','#48bb78','#ed8936','#fc5c5c','#fc5c5c'],
+        borderWidth:1, borderRadius:4
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{ legend:{display:false}, tooltip:{callbacks:{label:c=>{const v=c.parsed.y; return v<1?(v*1024).toFixed(1)+' MB':v.toFixed(2)+' GB';}}} },
+      scales:{
+        x:{ticks:{color:'#8892b0'},grid:{color:'#2e3555'}},
+        y:{type:'logarithmic',ticks:{color:'#8892b0',callback:v=>v<1?(v*1024).toFixed(0)+'MB':v+'GB'},grid:{color:'#2e3555'}}
+      }
+    }
+  });
+}
+
+function show(id, html, label){
+  document.getElementById('emp-'+id).style.display='none';
+  const el = document.getElementById('out-'+id);
+  el.innerHTML = html;
+  el.style.display='';
+  document.getElementById('tc-'+id).textContent = label;
+}
+
+function toggle(i){
+  const b=document.getElementById('sb-'+i), c=document.getElementById('chv-'+i);
+  const open=b.style.display!=='none';
+  b.style.display=open?'none':'';
+  c.textContent=open?'▼':'▲';
+}
+
+// ════════════════════════════════════════════════════════════════
+// MAIN ANALYSIS RUNNER
+// ════════════════════════════════════════════════════════════════
+let _lastState = null;
+
+async function runAnalysis(){
+  const sql = document.getElementById('sql').value.trim();
+  if(!sql){ toast('Paste a SQL query first','err'); return; }
+
+  const btn = document.getElementById('btn-analyse');
+  btn.innerHTML='<span class="spin"></span> Analysing…'; btn.disabled=true;
+
+  try {
+    const p    = parseSQL(sql);
+    const exp  = explainSQL(p, sql);
+    const opt  = optimiseSQL(p, sql);
+    let   cost = estimateCost(p, sql);
+
+    // Optional live dry-run
+    const pid = document.getElementById('proj').value.trim();
+    if(document.getElementById('dry-run').checked && pid){
+      const live = await liveEstimate(sql, pid);
+      if(live) cost = { ...live, note: `Live BigQuery dry-run against project: ${pid}`, isLive:true };
+    }
+
+    _lastState = { sql, p, exp, opt, cost };
+    renderExplain(exp);
+    renderOptim(opt);
+    renderCost(cost);
+    document.getElementById('btn-report').disabled = false;
+    toast('Analysis complete ✓','ok');
+  } catch(e){
+    toast('Error: '+e.message,'err');
+    console.error(e);
+  } finally {
+    btn.innerHTML='⚡ Analyse Query'; btn.disabled=false;
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// FILE UPLOAD — .sql / .txt / .pdf / .xlsx
+// ════════════════════════════════════════════════════════════════
+async function handleFile(file){
+  if(!file) return;
+  const name = file.name;
+  const ext  = name.split('.').pop().toLowerCase();
+  showFileInfo(name, 'Loading…');
+
+  try {
+    let sqlText = '';
+
+    if(ext==='sql' || ext==='txt'){
+      sqlText = await file.text();
+    }
+    else if(ext==='pdf'){
+      sqlText = await extractPDF(file);
+    }
+    else if(ext==='xlsx' || ext==='xls'){
+      sqlText = await extractXLSX(file);
+    }
+    else {
+      throw new Error('Unsupported file type: '+ext);
+    }
+
+    // Try to find SQL in the text
+    const cleaned = extractSQLFromText(sqlText);
+    if(!cleaned){ throw new Error('No SQL query found in file.'); }
+
+    document.getElementById('sql').value = cleaned;
+    showFileInfo(name, cleaned.length+' chars loaded');
+    toast(`Loaded from ${name}`,'ok');
+  } catch(e){
+    showFileInfo(name, '⚠️ '+e.message, true);
+    toast(e.message,'err');
+  }
+}
+
+async function extractPDF(file){
+  const pdfjsLib = window['pdfjs-dist/build/pdf'];
+  if(!pdfjsLib){ throw new Error('PDF.js not loaded'); }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const buf = await file.arrayBuffer();
+  const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+  let text = '';
+  for(let i=1;i<=doc.numPages;i++){
+    const pg = await doc.getPage(i);
+    const cnt = await pg.getTextContent();
+    text += cnt.items.map(it=>it.str).join(' ') + '\n';
+  }
+  return text;
+}
+
+async function extractXLSX(file){
+  const buf  = await file.arrayBuffer();
+  const wb   = XLSX.read(buf, { type:'array' });
+  let text = '';
+  for(const shName of wb.SheetNames){
+    const ws   = wb.Sheets[shName];
+    const rows = XLSX.utils.sheet_to_json(ws, { header:1, raw:false });
+    for(const row of rows){
+      text += row.filter(Boolean).join(' ') + '\n';
+    }
+  }
+  return text;
+}
+
+function extractSQLFromText(text){
+  // Try to find SELECT ... / WITH ... / INSERT ... blocks
+  const match = text.match(/\b(WITH|SELECT|INSERT|UPDATE|DELETE|CREATE|MERGE)\b[\s\S]{10,}/i);
+  if(match) return match[0].trim().slice(0,10000000000);
+  // Fallback: return full text if it looks like SQL
+  if(/\b(FROM|WHERE|JOIN|GROUP BY)\b/i.test(text)) return text.trim().slice(0,10000000000);
+  return null;
+}
+
+function showFileInfo(name, status, isErr=false){
+  const el = document.getElementById('file-info');
+  el.style.display='';
+  el.innerHTML = `<div class="file-loaded">
+    <span>📄</span>
+    <span class="fn">${esc(name)}</span>
+    <span style="color:${isErr?'var(--danger)':'var(--dim)'};font-size:11px">${status}</span>
+    <span class="rm" onclick="clearFile()">×</span>
+  </div>`;
+}
+
+function clearFile(){
+  document.getElementById('file-info').style.display='none';
+  document.getElementById('file-inp').value='';
+}
+
+// Drag-and-drop
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e=>{ e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop', e=>{ e.preventDefault(); dz.classList.remove('drag'); handleFile(e.dataTransfer.files[0]); });
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL EXPORT (SheetJS — all client-side)
+// ════════════════════════════════════════════════════════════════
+function exportExcel(){
+  if(!_lastState){ toast('Run analysis first','err'); return; }
+  const { sql, exp, opt, cost } = _lastState;
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1 – Summary
+  const sumData = [
+    ['SQL Analyser Report',''],
+    ['Generated', new Date().toLocaleString()],
+    [''],
+    ['Metric','Value'],
+    ['Query Type', _lastState.p.type],
+    ['Complexity', exp.label],
+    ['Complexity Score', exp.score],
+    ['Source Tables', _lastState.p.tables.join(', ')],
+    ['JOINs', _lastState.p.joins.length],
+    ['Subqueries', _lastState.p.subqueries],
+    ['Aggregations', _lastState.p.aggs.join(', ')||'None'],
+    ['Window Functions', _lastState.p.windows.join(', ')||'None'],
+    ['Total Issues', opt.total],
+    ['  — Critical', opt.critical],
+    ['  — Warnings', opt.warnings],
+    ['  — Info', opt.info],
+    ['Est. Data Scanned', cost.human||cost.bytes_processed_human],
+    ['Est. Cost', cost.costDisplay||cost.estimated_cost_display],
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sumData), 'Summary');
+
+  // Sheet 2 – Explanation
+  const expRows = [['Component','Detail']];
+  expRows.push(['Main Purpose', stripHTML(exp.purpose)]);
+  for(const c of exp.clauses) expRows.push([c.kw, stripHTML(c.body)]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(expRows), 'Explanation');
+
+  // Sheet 3 – Optimisation
+  const optRows = [['Rule ID','Severity','Category','Issue','Fix','Docs']];
+  for(const r of opt.rules) optRows.push([r.id,r.sev,r.cat,r.title,r.fix,r.docs]);
+  if(!opt.rules.length) optRows.push(['—','—','—','No issues found','Query is optimised','']);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(optRows), 'Optimisation');
+
+  // Sheet 4 – Cost
+  const costRows = [
+    ['Field','Value'],
+    ['Est. Data Scanned', cost.human||cost.bytes_processed_human||'—'],
+    ['Est. Cost', cost.costDisplay||cost.estimated_cost_display||'—'],
+    ['Estimate Type', cost.isLive?'Live BQ Dry-Run':'Heuristic'],
+    ['Rate', '$6.25 / TB (on-demand)'],
+    ['Note', cost.note||''],
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(costRows), 'Cost');
+
+  // Sheet 5 – Raw SQL
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['SQL Query'],[sql]]), 'SQL');
+
+  XLSX.writeFile(wb, 'sql_analysis_report.xlsx');
+  toast('Excel report downloaded ✓','ok');
+}
+
+// ════════════════════════════════════════════════════════════════
+// UTILITIES
+// ════════════════════════════════════════════════════════════════
+function tab(name){
+  ['explain','optim','cost'].forEach((t,i)=>{
+    document.querySelectorAll('.tab')[i].classList.toggle('active',t===name);
+    document.getElementById('pane-'+t).classList.toggle('active',t===name);
+  });
+}
+
+function clearAll(){
+  document.getElementById('sql').value='';
+  clearFile();
+  ['e','o','c'].forEach(id=>{
+    document.getElementById('out-'+id).style.display='none';
+    document.getElementById('emp-'+id).style.display='';
+    document.getElementById('tc-'+id).textContent='—';
+  });
+  document.getElementById('btn-report').disabled=true;
+  _lastState=null;
+  if(_costChart){ _costChart.destroy(); _costChart=null; }
+}
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function stripHTML(s){ return s.replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim(); }
+
+function toast(msg, type='ok'){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.className='show '+type;
+  setTimeout(()=>{ el.className=''; },2800);
+}
+
+// Backend health check (optional, non-blocking)
+(async()=>{
+  try {
+    const r = await fetch('/api/health',{signal:AbortSignal.timeout(2000)});
+    if(r.ok){
+      const pill=document.getElementById('backend-pill');
+      pill.textContent='🟢 Backend online';
+      pill.className='pill-ok';
+    }
+  } catch(e){ /* offline is fine */ }
+})();
+
+// Keyboard shortcut
+document.addEventListener('keydown', e=>{ if((e.ctrlKey||e.metaKey)&&e.key==='Enter') runAnalysis(); });
+
+// Init highlight.js
+document.addEventListener('DOMContentLoaded', ()=>{ if(window.hljs) hljs.configure({ignoreUndetectedLanguage:true}); });
+</script>
+</body>
+</html>
