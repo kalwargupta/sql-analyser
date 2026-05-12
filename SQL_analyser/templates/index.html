@@ -46,6 +46,37 @@
     .pill-ok   { background:#0f2d1f;color:var(--success);border:1px solid #1a4d30; }
     .pill-off  { background:#1a1d27;color:var(--dim);border:1px solid var(--border); }
 
+    /* FOOTER */
+    footer {
+      border-top: 1px solid var(--border);
+      background: var(--bg2);
+      padding: 22px 32px;
+      display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+      margin-top: 32px;
+    }
+    .footer-avatar {
+      width: 42px; height: 42px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; font-weight: 700; color: #fff; flex-shrink: 0;
+    }
+    .footer-info { flex: 1; }
+    .footer-name { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 3px; }
+    .footer-role { font-size: 11.5px; color: var(--dim); }
+    .footer-links { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .footer-link {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; padding: 6px 14px; border-radius: 20px;
+      text-decoration: none; font-weight: 600; transition: all .15s;
+      border: 1px solid var(--border);
+    }
+    .footer-link:hover { transform: translateY(-1px); }
+    .footer-link-email { background: #1a1d27; color: var(--info); border-color: #2563a8; }
+    .footer-link-email:hover { background: #1e3a5f; }
+    .footer-link-li { background: #0e1f3d; color: #60a5fa; border-color: #1d4ed8; }
+    .footer-link-li:hover { background: #1e3a5f; }
+    .footer-copy { font-size: 11px; color: var(--dim); margin-left: auto; }
+
     /* LAYOUT */
     .container { max-width:1440px;margin:0 auto;padding:22px 28px;display:grid;grid-template-columns:1fr 1fr;gap:22px; }
     @media(max-width:960px){ .container{grid-template-columns:1fr;} }
@@ -315,6 +346,27 @@ LIMIT 100"></textarea>
 </div>
 
 <div id="toast"></div>
+
+<!-- ══ FOOTER ══ -->
+<footer>
+  <div class="footer-avatar">J</div>
+  <div class="footer-info">
+    <div class="footer-name">Jeetu Gupta</div>
+    <div class="footer-role">Senior Data Engineer · GCP · Python · BigQuery · SQL</div>
+  </div>
+  <div class="footer-links">
+    <a class="footer-link footer-link-email" href="mailto:kalwar.gupta@gmail.com">
+      ✉️ kalwar.gupta@gmail.com
+    </a>
+    <a class="footer-link footer-link-li" href="https://www.linkedin.com/in/kalwargupta/" target="_blank" rel="noopener">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+      </svg>
+      LinkedIn
+    </a>
+  </div>
+  <div class="footer-copy">© 2026 SQL Analyser · Built for GDG</div>
+</footer>
 
 <script>
 // ════════════════════════════════════════════════════════════════
