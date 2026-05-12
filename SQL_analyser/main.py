@@ -19,6 +19,7 @@ from typing import Optional
 
 import config
 from sql_analyzer import SQLExplainer, SQLOptimizer, BQCostEstimator, ReportGenerator
+from sql_analyzer.ai_chat import explain_query as ai_explain_query, chat as ai_chat_fn, reset_session, session_info
 
 # ── Absolute paths so Render / any working directory works ────────────────────
 BASE_DIR       = Path(__file__).resolve().parent
@@ -103,12 +104,62 @@ async def download_report(req: AnalyseRequest):
     )
 
 
+# ── AI Chat Models ────────────────────────────────────────────────────────────
+
+class AIExplainRequest(BaseModel):
+    session_id: str
+    sql: str
+
+class AIChatRequest(BaseModel):
+    session_id: str
+    message: str
+    sql_context: Optional[str] = None
+
+class AIResetRequest(BaseModel):
+    session_id: str
+
+
+# ── AI Chat Endpoints ─────────────────────────────────────────────────────────
+
+@app.post("/api/ai/explain")
+async def ai_explain(req: AIExplainRequest):
+    if not config.ANTHROPIC_API_KEY:
+        raise HTTPException(status_code=503, detail="ANTHROPIC_API_KEY not configured. Add it in Render → Environment.")
+    if not req.sql.strip():
+        raise HTTPException(status_code=400, detail="SQL query cannot be empty.")
+    try:
+        result = ai_explain_query(req.sql, req.session_id)
+        return {"response": result, "session_id": req.session_id}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/ai/chat")
+async def ai_chat(req: AIChatRequest):
+    if not config.ANTHROPIC_API_KEY:
+        raise HTTPException(status_code=503, detail="ANTHROPIC_API_KEY not configured. Add it in Render → Environment.")
+    if not req.message.strip():
+        raise HTTPException(status_code=400, detail="Message cannot be empty.")
+    try:
+        result = ai_chat_fn(req.session_id, req.message, req.sql_context)
+        info   = session_info(req.session_id)
+        return {"response": result, "session_id": req.session_id, "message_count": info["message_count"]}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/ai/reset")
+async def ai_reset(req: AIResetRequest):
+    reset_session(req.session_id)
+    return {"status": "ok", "session_id": req.session_id}
+
+
 @app.get("/api/health")
 async def health():
     return {
         "status": "ok",
         "version": "1.0.0",
-        "templates_dir": str(TEMPLATES_DIR),
+        "ai_enabled": bool(config.ANTHROPIC_API_KEY),
         "templates_exists": TEMPLATES_DIR.is_dir(),
     }
 

@@ -46,6 +46,124 @@
     .pill-ok   { background:#0f2d1f;color:var(--success);border:1px solid #1a4d30; }
     .pill-off  { background:#1a1d27;color:var(--dim);border:1px solid var(--border); }
 
+    /* AI CHAT SIDEBAR */
+    #chat-fab {
+      position: fixed; bottom: 28px; right: 28px; z-index: 200;
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      color: #fff; border: none; border-radius: 50px;
+      padding: 12px 20px; font-size: 14px; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; gap: 8px;
+      box-shadow: 0 4px 20px rgba(79,142,247,.45);
+      transition: all .2s;
+    }
+    #chat-fab:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(79,142,247,.6); }
+    #chat-fab .fab-badge {
+      background: var(--danger); color: #fff; font-size: 9px; font-weight: 800;
+      border-radius: 10px; padding: 1px 5px; display: none;
+    }
+    #chat-fab .fab-badge.show { display: inline; }
+
+    .chat-sidebar {
+      position: fixed; top: 0; right: -420px; width: 400px; height: 100vh;
+      background: var(--bg2); border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; z-index: 300;
+      transition: right .3s cubic-bezier(.4,0,.2,1);
+      box-shadow: -4px 0 30px rgba(0,0,0,.4);
+    }
+    .chat-sidebar.open { right: 0; }
+
+    .chat-sidebar-hdr {
+      background: linear-gradient(135deg, #1a1d27, #0f1117);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px; display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+    }
+    .chat-sidebar-hdr .cs-title { font-size: 14px; font-weight: 700; flex: 1; }
+    .cs-model { font-size: 10px; background: #1e3a5f; color: var(--info); border: 1px solid #2563a8; padding: 2px 8px; border-radius: 10px; }
+    .cs-btn { background: transparent; border: none; color: var(--dim); cursor: pointer; font-size: 16px; padding: 4px; border-radius: 4px; }
+    .cs-btn:hover { background: var(--bg3); color: var(--text); }
+
+    .chat-messages {
+      flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+
+    /* Welcome screen */
+    .chat-welcome { text-align: center; padding: 24px 16px; }
+    .cw-icon { font-size: 44px; margin-bottom: 12px; }
+    .cw-title { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+    .cw-sub { font-size: 12.5px; color: var(--dim); line-height: 1.6; margin-bottom: 18px; }
+    .cw-chips { display: flex; flex-direction: column; gap: 7px; margin-bottom: 16px; }
+    .cw-chip {
+      background: var(--bg3); border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px 13px; font-size: 12px; text-align: left; cursor: pointer;
+      transition: all .15s; color: var(--dim);
+    }
+    .cw-chip:hover { border-color: var(--primary); color: var(--text); background: rgba(79,142,247,.08); }
+
+    /* Message bubbles */
+    .msg { display: flex; gap: 8px; max-width: 100%; }
+    .msg-user { flex-direction: row-reverse; }
+    .msg-avatar {
+      width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 13px;
+    }
+    .msg-user .msg-avatar { background: linear-gradient(135deg,var(--primary),var(--purple)); color: #fff; }
+    .msg-ai   .msg-avatar { background: var(--bg3); border: 1px solid var(--border); }
+    .msg-bubble {
+      max-width: calc(100% - 42px); padding: 10px 13px; border-radius: 12px;
+      font-size: 12.5px; line-height: 1.7;
+    }
+    .msg-user .msg-bubble { background: var(--primary); color: #fff; border-radius: 12px 2px 12px 12px; }
+    .msg-ai   .msg-bubble { background: var(--bg3); border: 1px solid var(--border); border-radius: 2px 12px 12px 12px; color: var(--text); }
+    .msg-bubble code.inline { background: rgba(0,0,0,.3); padding: 1px 5px; border-radius: 3px; font-family: monospace; font-size: 11px; }
+    .msg-bubble pre { background: #0d1117; border-radius: 6px; padding: 10px; overflow-x: auto; margin: 8px 0; }
+    .msg-bubble pre code { font-size: 11px; font-family: monospace; color: #abb2bf; }
+    .msg-bubble h3, .msg-bubble h4 { color: var(--primary); margin: 10px 0 4px; font-size: 13px; }
+    .msg-bubble ul, .msg-bubble ol { margin-left: 16px; margin-top: 4px; }
+    .msg-bubble li { margin-bottom: 2px; }
+    .msg-bubble strong { color: var(--info); }
+    .msg-bubble em { color: var(--warn); font-style: normal; }
+    .msg-time { font-size: 10px; color: var(--dim); margin-top: 3px; text-align: right; }
+
+    /* Typing indicator */
+    .typing-bubble { display: flex; gap: 5px; align-items: center; padding: 10px 14px; }
+    .typing-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--dim); animation: tdot 1.2s infinite;
+    }
+    .typing-dot:nth-child(2) { animation-delay: .2s; }
+    .typing-dot:nth-child(3) { animation-delay: .4s; }
+    @keyframes tdot { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+
+    /* API key notice */
+    .api-notice {
+      margin: 0 12px 10px; padding: 10px 13px; border-radius: 8px;
+      background: #2d1a08; border: 1px solid #5a3510;
+      font-size: 12px; color: var(--warn); line-height: 1.5; display: none;
+    }
+    .api-notice a { color: var(--warn); }
+
+    /* Input area */
+    .chat-input-area { padding: 12px; border-top: 1px solid var(--border); flex-shrink: 0; background: var(--bg2); }
+    .chat-input-row { display: flex; gap: 8px; align-items: flex-end; }
+    #chat-input {
+      flex: 1; background: var(--bg3); border: 1px solid var(--border);
+      color: var(--text); border-radius: 10px; padding: 9px 12px;
+      font-size: 13px; outline: none; resize: none; max-height: 120px;
+      font-family: inherit; line-height: 1.5;
+    }
+    #chat-input:focus { border-color: var(--primary); }
+    #chat-send {
+      background: var(--primary); color: #fff; border: none; border-radius: 10px;
+      padding: 9px 14px; cursor: pointer; font-size: 16px; transition: all .15s; flex-shrink: 0;
+    }
+    #chat-send:hover { background: var(--primary-d); }
+    #chat-send:disabled { opacity: .5; cursor: not-allowed; }
+    .chat-hint { font-size: 10.5px; color: var(--dim); margin-top: 6px; text-align: center; }
+
+    /* Overlay when sidebar open on mobile */
+    #chat-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 299; }
+    @media(max-width:600px) { .chat-sidebar { width: 100%; right: -100%; } }
+
     /* FOOTER */
     footer {
       border-top: 1px solid var(--border);
@@ -346,6 +464,58 @@ LIMIT 100"></textarea>
 </div>
 
 <div id="toast"></div>
+
+<!-- ══ AI CHAT SIDEBAR ══ -->
+<div id="chat-overlay" onclick="closeChat()"></div>
+
+<div class="chat-sidebar" id="chat-sidebar">
+  <!-- Header -->
+  <div class="chat-sidebar-hdr">
+    <span style="font-size:18px">🤖</span>
+    <span class="cs-title">AI SQL Assistant</span>
+    <span class="cs-model">Claude Haiku</span>
+    <button class="cs-btn" title="Clear chat" onclick="resetChat()">🗑️</button>
+    <button class="cs-btn" title="Close" onclick="closeChat()">✕</button>
+  </div>
+
+  <!-- Messages -->
+  <div class="chat-messages" id="chat-messages">
+    <div class="chat-welcome" id="chat-welcome">
+      <div class="cw-icon">🤖</div>
+      <div class="cw-title">AI SQL Assistant</div>
+      <div class="cw-sub">Powered by Claude Haiku. Ask me anything about your SQL — I'll explain what it does, why the logic matters, and answer follow-up questions with full memory.</div>
+      <div class="cw-chips">
+        <button class="cw-chip" onclick="quickAsk('Explain this SQL query in detail')">✨ Explain this SQL in detail</button>
+        <button class="cw-chip" onclick="quickAsk('What is the main purpose of this query and what data does it return?')">🎯 What does this query return?</button>
+        <button class="cw-chip" onclick="quickAsk('What are the performance implications and BigQuery cost considerations for this query?')">⚡ BigQuery performance &amp; cost analysis</button>
+        <button class="cw-chip" onclick="quickAsk('Are there any anti-patterns or issues in this SQL? How can I improve it?')">🔧 Find issues &amp; improvements</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- API key notice (shown when AI not configured) -->
+  <div class="api-notice" id="api-notice">
+    ⚠️ <strong>ANTHROPIC_API_KEY not set.</strong><br>
+    Add it in Render → Environment Variables, then redeploy.<br>
+    Get your key at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>
+  </div>
+
+  <!-- Input -->
+  <div class="chat-input-area">
+    <div class="chat-input-row">
+      <textarea id="chat-input" rows="1" placeholder="Ask a follow-up question about the SQL…"
+        onkeydown="chatKeyDown(event)" oninput="autoResize(this)"></textarea>
+      <button id="chat-send" onclick="sendChat()">➤</button>
+    </div>
+    <div class="chat-hint">Enter to send &nbsp;·&nbsp; Shift+Enter for newline &nbsp;·&nbsp; Uses SQL from editor</div>
+  </div>
+</div>
+
+<!-- Floating AI Chat button -->
+<button id="chat-fab" onclick="toggleChat()">
+  🤖 AI Chat
+  <span class="fab-badge" id="fab-badge">0</span>
+</button>
 
 <!-- ══ FOOTER ══ -->
 <footer>
@@ -1318,16 +1488,221 @@ function toast(msg, type='ok'){
   setTimeout(()=>{ el.className=''; },2800);
 }
 
-// Backend health check (optional, non-blocking)
+// ════════════════════════════════════════════════════════════════
+// AI CHAT SYSTEM
+// ════════════════════════════════════════════════════════════════
+
+// Unique session ID per page load (persists across messages)
+const SESSION_ID = 'sess_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+let _aiEnabled   = false;
+let _msgCount    = 0;
+let _currentSQL  = '';
+
+// ── Sidebar toggle ────────────────────────────────────────────────────────────
+function toggleChat(){ document.getElementById('chat-sidebar').classList.contains('open') ? closeChat() : openChat(); }
+function openChat(){
+  document.getElementById('chat-sidebar').classList.add('open');
+  document.getElementById('chat-overlay').style.display = 'block';
+  document.getElementById('chat-input').focus();
+  clearBadge();
+}
+function closeChat(){
+  document.getElementById('chat-sidebar').classList.remove('open');
+  document.getElementById('chat-overlay').style.display = 'none';
+}
+function clearBadge(){
+  document.getElementById('fab-badge').textContent = '0';
+  document.getElementById('fab-badge').classList.remove('show');
+}
+function bumpBadge(){
+  if(document.getElementById('chat-sidebar').classList.contains('open')) return;
+  const b = document.getElementById('fab-badge');
+  _msgCount++;
+  b.textContent = _msgCount;
+  b.classList.add('show');
+}
+
+// ── Markdown renderer (lightweight, no dependency) ───────────────────────────
+function renderMD(text){
+  // Escape HTML first, then re-add formatting
+  let s = text
+    // Code blocks
+    .replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) =>
+      `<pre><code class="language-${lang||'sql'}">${esc(code.trim())}</code></pre>`)
+    // Inline code
+    .replace(/`([^`\n]+)`/g, '<code class="inline">$1</code>')
+    // Bold
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    // Italic used as highlight
+    .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+    // H3
+    .replace(/^### (.+)$/gm, '<h4>$1</h4>')
+    // H2
+    .replace(/^## (.+)$/gm, '<h3>$1</h3>')
+    // H1
+    .replace(/^# (.+)$/gm, '<h3>$1</h3>')
+    // Numbered list items
+    .replace(/^\d+\.\s+(.+)$/gm, '<li>$1</li>')
+    // Bullet list items
+    .replace(/^[\-\*]\s+(.+)$/gm, '<li>$1</li>')
+    // Wrap consecutive <li> in <ul>
+    .replace(/(<li>[\s\S]*?<\/li>)(\n<li>[\s\S]*?<\/li>)*/g, m => `<ul>${m}</ul>`)
+    // Paragraphs: double newlines
+    .replace(/\n{2,}/g, '</p><p>')
+    // Single newline
+    .replace(/\n/g, '<br>');
+  return `<p>${s}</p>`;
+}
+
+// ── Append a message bubble ───────────────────────────────────────────────────
+function appendMsg(role, content, isLoading=false){
+  const welcome = document.getElementById('chat-welcome');
+  if(welcome) welcome.remove();
+
+  const box   = document.getElementById('chat-messages');
+  const isAI  = role === 'ai';
+  const id    = 'msg_' + Date.now();
+  const now   = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+
+  const div = document.createElement('div');
+  div.className = `msg msg-${isAI?'ai':'user'}`;
+  div.id = id;
+  div.innerHTML = `
+    <div class="msg-avatar">${isAI ? '🤖' : 'J'}</div>
+    <div>
+      <div class="msg-bubble" id="bubble-${id}">
+        ${isLoading
+          ? `<div class="typing-bubble"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>`
+          : (isAI ? renderMD(content) : esc(content))
+        }
+      </div>
+      <div class="msg-time">${now}</div>
+    </div>`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+
+  // Syntax highlight code blocks
+  if(isAI && !isLoading){
+    div.querySelectorAll('pre code').forEach(b => { if(window.hljs) hljs.highlightElement(b); });
+    bumpBadge();
+  }
+  return id;
+}
+
+function updateMsg(id, content){
+  const bubble = document.getElementById('bubble-' + id);
+  if(!bubble) return;
+  bubble.innerHTML = renderMD(content);
+  bubble.closest('.msg').querySelectorAll('pre code').forEach(b => { if(window.hljs) hljs.highlightElement(b); });
+  document.getElementById('chat-messages').scrollTop = 9999;
+  bumpBadge();
+}
+
+// ── Quick ask buttons ─────────────────────────────────────────────────────────
+async function quickAsk(prompt){
+  if(!_aiEnabled){
+    document.getElementById('api-notice').style.display = 'block';
+    return;
+  }
+  const sql = document.getElementById('sql').value.trim();
+  if(!sql){ toast('Paste a SQL query in the editor first','err'); return; }
+  openChat();
+  appendMsg('user', prompt);
+  await _callAI('/api/ai/chat', { session_id: SESSION_ID, message: prompt, sql_context: sql });
+}
+
+// ── Send chat message ─────────────────────────────────────────────────────────
+async function sendChat(){
+  const inp = document.getElementById('chat-input');
+  const msg = inp.value.trim();
+  if(!msg) return;
+  if(!_aiEnabled){
+    document.getElementById('api-notice').style.display = 'block';
+    return;
+  }
+
+  inp.value = '';
+  inp.style.height = 'auto';
+  appendMsg('user', msg);
+
+  const sql = document.getElementById('sql').value.trim();
+  await _callAI('/api/ai/chat', { session_id: SESSION_ID, message: msg, sql_context: sql || null });
+}
+
+// ── Core AI API caller ────────────────────────────────────────────────────────
+async function _callAI(endpoint, payload){
+  const loadId = appendMsg('ai', '', true);
+  document.getElementById('chat-send').disabled = true;
+
+  try {
+    const r = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await r.json();
+    if(!r.ok) throw new Error(data.detail || 'AI request failed');
+    updateMsg(loadId, data.response);
+  } catch(e){
+    updateMsg(loadId, `⚠️ **Error:** ${e.message}`);
+  } finally {
+    document.getElementById('chat-send').disabled = false;
+    document.getElementById('chat-input').focus();
+  }
+}
+
+// ── Reset chat ────────────────────────────────────────────────────────────────
+async function resetChat(){
+  try {
+    await fetch('/api/ai/reset', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({session_id: SESSION_ID})
+    });
+  } catch(e){}
+  const box = document.getElementById('chat-messages');
+  box.innerHTML = `
+    <div class="chat-welcome" id="chat-welcome">
+      <div class="cw-icon">🤖</div>
+      <div class="cw-title">Chat cleared</div>
+      <div class="cw-sub">Start a new conversation about your SQL query.</div>
+      <div class="cw-chips">
+        <button class="cw-chip" onclick="quickAsk('Explain this SQL query in detail')">✨ Explain this SQL in detail</button>
+        <button class="cw-chip" onclick="quickAsk('What is the main purpose of this query and what data does it return?')">🎯 What does this query return?</button>
+        <button class="cw-chip" onclick="quickAsk('What are the performance implications and BigQuery cost considerations for this query?')">⚡ BigQuery performance &amp; cost</button>
+        <button class="cw-chip" onclick="quickAsk('Are there any anti-patterns or issues in this SQL? How can I improve it?')">🔧 Find issues &amp; improvements</button>
+      </div>
+    </div>`;
+  _msgCount = 0; clearBadge();
+  toast('Chat cleared','ok');
+}
+
+// ── Textarea auto-resize ──────────────────────────────────────────────────────
+function autoResize(el){
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+function chatKeyDown(e){
+  if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendChat(); }
+}
+
+// ── Backend health check (optional, non-blocking) ────────────────────────────
 (async()=>{
   try {
     const r = await fetch('/api/health',{signal:AbortSignal.timeout(2000)});
     if(r.ok){
-      const pill=document.getElementById('backend-pill');
-      pill.textContent='🟢 Backend online';
-      pill.className='pill-ok';
+      const d = await r.json();
+      const pill = document.getElementById('backend-pill');
+      pill.textContent = '🟢 Backend online';
+      pill.className = 'pill-ok';
+
+      // Check AI enabled
+      _aiEnabled = d.ai_enabled === true;
+      if(!_aiEnabled){
+        document.getElementById('api-notice').style.display = 'block';
+        document.getElementById('chat-fab').title = 'AI Chat (API key not configured)';
+      }
     }
-  } catch(e){ /* offline is fine */ }
+  } catch(e){ /* offline — JS analysis still works */ }
 })();
 
 // Keyboard shortcut
