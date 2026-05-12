@@ -1,5 +1,6 @@
 """
-AI-powered SQL Chat using Google Gemini 1.5 Flash (free tier).
+AI-powered SQL Chat using Google Gemini 2.5 Flash (free tier).
+Uses the new google-genai SDK (replaces google-generativeai).
 Free tier: 15 requests/min, 1500 requests/day — no billing required.
 Get your key at: https://aistudio.google.com/app/apikey
 """
@@ -14,6 +15,8 @@ _sessions: OrderedDict = OrderedDict()
 MAX_SESSIONS = 500    # evict oldest when exceeded
 MAX_HISTORY  = 20     # message pairs kept per session
 SESSION_TTL  = 3600   # 1 hour idle expiry
+
+GEMINI_MODEL = "gemini-2.5-flash"
 
 SYSTEM_PROMPT = """You are an expert BigQuery SQL analyst and senior data engineer with deep knowledge of:
 - Google BigQuery internals, partitioning, clustering, and cost optimisation
@@ -45,8 +48,8 @@ def _evict_expired():
         _sessions.popitem(last=False)
 
 
-def _get_model(system_instruction: str):
-    """Initialise and return a Gemini GenerativeModel."""
+def _get_client():
+    """Return a google-genai Client."""
     if not config.GEMINI_API_KEY:
         raise RuntimeError(
             "GEMINI_API_KEY is not set. "
@@ -54,22 +57,12 @@ def _get_model(system_instruction: str):
             "and add it to your .env or Render environment variables."
         )
     try:
-        import google.generativeai as genai
+        from google import genai
+        return genai.Client(api_key=config.GEMINI_API_KEY)
     except ImportError:
         raise RuntimeError(
-            "google-generativeai package not installed. "
-            "Run: pip install google-generativeai"
+            "google-genai package not installed. Run: pip install google-genai"
         )
-
-    genai.configure(api_key=config.GEMINI_API_KEY)
-    return genai.GenerativeModel(
-        model_name="gemini-2.0-flash",
-        system_instruction=system_instruction,
-        generation_config={
-            "max_output_tokens": 2048,
-            "temperature": 0.4,
-        },
-    )
 
 
 def _build_system(sql: str) -> str:
@@ -116,20 +109,41 @@ def chat(session_id: str, user_message: str, sql_context: Optional[str] = None) 
 
 
 def _chat_internal(session_id: str, user_message: str, sql_context: Optional[str]) -> str:
+    from google.genai import types
+
+    client  = _get_client()
     session = _sessions[session_id]
     sql     = sql_context or session.get("sql", "")
-    model   = _get_model(_build_system(sql))
 
-    # Gemini history format: {"role": "user"|"model", "parts": ["text"]}
-    history = session["history"][-MAX_HISTORY * 2:]  # keep last N pairs
+    # Build contents list from history + new message
+    history = session["history"][-MAX_HISTORY * 2:]
+    contents = []
+    for msg in history:
+        contents.append(
+            types.Content(
+                role=msg["role"],
+                parts=[types.Part(text=msg["text"])]
+            )
+        )
+    contents.append(
+        types.Content(role="user", parts=[types.Part(text=user_message)])
+    )
 
-    chat_session = model.start_chat(history=history)
-    response     = chat_session.send_message(user_message)
-    reply        = response.text
+    response = client.models.generate_content(
+        model=GEMINI_MODEL,
+        contents=contents,
+        config=types.GenerateContentConfig(
+            system_instruction=_build_system(sql),
+            max_output_tokens=2048,
+            temperature=0.4,
+        ),
+    )
 
-    # Append to history
-    session["history"].append({"role": "user",  "parts": [user_message]})
-    session["history"].append({"role": "model", "parts": [reply]})
+    reply = response.text
+
+    # Persist to history
+    session["history"].append({"role": "user",  "text": user_message})
+    session["history"].append({"role": "model", "text": reply})
     return reply
 
 
