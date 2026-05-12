@@ -123,8 +123,8 @@ class AIResetRequest(BaseModel):
 
 @app.post("/api/ai/explain")
 async def ai_explain(req: AIExplainRequest):
-    if not config.ANTHROPIC_API_KEY:
-        raise HTTPException(status_code=503, detail="ANTHROPIC_API_KEY not configured. Add it in Render → Environment.")
+    if not config.GEMINI_API_KEY:
+        raise HTTPException(status_code=503, detail="GEMINI_API_KEY not configured. Get a free key at https://aistudio.google.com and add it in Render → Environment.")
     if not req.sql.strip():
         raise HTTPException(status_code=400, detail="SQL query cannot be empty.")
     try:
@@ -136,8 +136,8 @@ async def ai_explain(req: AIExplainRequest):
 
 @app.post("/api/ai/chat")
 async def ai_chat(req: AIChatRequest):
-    if not config.ANTHROPIC_API_KEY:
-        raise HTTPException(status_code=503, detail="ANTHROPIC_API_KEY not configured. Add it in Render → Environment.")
+    if not config.GEMINI_API_KEY:
+        raise HTTPException(status_code=503, detail="GEMINI_API_KEY not configured. Get a free key at https://aistudio.google.com and add it in Render → Environment.")
     if not req.message.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
     try:
@@ -159,7 +159,7 @@ async def health():
     return {
         "status": "ok",
         "version": "1.0.0",
-        "ai_enabled": bool(config.ANTHROPIC_API_KEY),
+        "ai_enabled": bool(config.GEMINI_API_KEY),
         "templates_exists": TEMPLATES_DIR.is_dir(),
     }
 

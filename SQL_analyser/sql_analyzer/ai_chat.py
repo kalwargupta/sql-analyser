@@ -1,6 +1,7 @@
 """
-AI-powered SQL Chat using Anthropic Claude.
-Maintains per-session conversation memory for follow-up questions.
+AI-powered SQL Chat using Google Gemini 1.5 Flash (free tier).
+Free tier: 15 requests/min, 1500 requests/day — no billing required.
+Get your key at: https://aistudio.google.com/app/apikey
 """
 import time
 from collections import OrderedDict
@@ -8,11 +9,11 @@ from typing import Optional
 import config
 
 # ── In-memory session store ───────────────────────────────────────────────────
-# session_id → {"messages": [...], "sql": str, "last_access": float}
+# session_id → {"history": [...], "sql": str, "last_access": float}
 _sessions: OrderedDict = OrderedDict()
-MAX_SESSIONS  = 500   # evict oldest when exceeded
-MAX_HISTORY   = 30    # messages kept per session
-SESSION_TTL   = 3600  # 1 hour idle expiry
+MAX_SESSIONS = 500    # evict oldest when exceeded
+MAX_HISTORY  = 20     # message pairs kept per session
+SESSION_TTL  = 3600   # 1 hour idle expiry
 
 SYSTEM_PROMPT = """You are an expert BigQuery SQL analyst and senior data engineer with deep knowledge of:
 - Google BigQuery internals, partitioning, clustering, and cost optimisation
@@ -40,48 +41,69 @@ def _evict_expired():
                if now - s["last_access"] > SESSION_TTL]
     for sid in expired:
         del _sessions[sid]
-    # Also evict oldest if over capacity
     while len(_sessions) > MAX_SESSIONS:
         _sessions.popitem(last=False)
 
 
-def _get_client():
-    if not config.ANTHROPIC_API_KEY:
-        raise RuntimeError("ANTHROPIC_API_KEY is not set. Add it to your .env or Render environment variables.")
+def _get_model(system_instruction: str):
+    """Initialise and return a Gemini GenerativeModel."""
+    if not config.GEMINI_API_KEY:
+        raise RuntimeError(
+            "GEMINI_API_KEY is not set. "
+            "Get a free key at https://aistudio.google.com/app/apikey "
+            "and add it to your .env or Render environment variables."
+        )
     try:
-        import anthropic
-        return anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
+        import google.generativeai as genai
     except ImportError:
-        raise RuntimeError("anthropic package not installed. Run: pip install anthropic")
+        raise RuntimeError(
+            "google-generativeai package not installed. "
+            "Run: pip install google-generativeai"
+        )
+
+    genai.configure(api_key=config.GEMINI_API_KEY)
+    return genai.GenerativeModel(
+        model_name="gemini-1.5-flash",
+        system_instruction=system_instruction,
+        generation_config={
+            "max_output_tokens": 2048,
+            "temperature": 0.4,
+        },
+    )
+
+
+def _build_system(sql: str) -> str:
+    system = SYSTEM_PROMPT
+    if sql:
+        system += f"\n\n---\n**SQL Query currently being discussed:**\n```sql\n{sql.strip()}\n```"
+    return system
 
 
 def explain_query(sql: str, session_id: str) -> str:
-    """Generate a full AI explanation — resets the session with fresh SQL context."""
+    """Full AI explanation — resets the session with fresh SQL context."""
     _evict_expired()
     _sessions[session_id] = {
-        "messages": [],
+        "history": [],
         "sql": sql,
         "last_access": time.time(),
     }
 
-    prompt = f"""Explain this BigQuery SQL query in full detail:
-
-```sql
-{sql.strip()}
-```
-
-Give me: the purpose, a clause-by-clause walkthrough, why the logic matters, key insights, and anything to watch out for."""
-
+    prompt = (
+        f"Explain this BigQuery SQL query in full detail:\n\n"
+        f"```sql\n{sql.strip()}\n```\n\n"
+        "Give me: the purpose, a clause-by-clause walkthrough, "
+        "why the logic matters, key insights, and anything to watch out for."
+    )
     return _chat_internal(session_id, prompt, sql)
 
 
 def chat(session_id: str, user_message: str, sql_context: Optional[str] = None) -> str:
-    """Send a follow-up message. Keeps conversation history for context."""
+    """Send a follow-up message — keeps conversation history for context."""
     _evict_expired()
 
     if session_id not in _sessions:
         _sessions[session_id] = {
-            "messages": [],
+            "history": [],
             "sql": sql_context or "",
             "last_access": time.time(),
         }
@@ -94,26 +116,20 @@ def chat(session_id: str, user_message: str, sql_context: Optional[str] = None) 
 
 
 def _chat_internal(session_id: str, user_message: str, sql_context: Optional[str]) -> str:
-    client   = _get_client()
-    session  = _sessions[session_id]
-    sql      = sql_context or session.get("sql", "")
+    session = _sessions[session_id]
+    sql     = sql_context or session.get("sql", "")
+    model   = _get_model(_build_system(sql))
 
-    system = SYSTEM_PROMPT
-    if sql:
-        system += f"\n\n---\n**SQL Query currently being discussed:**\n```sql\n{sql.strip()}\n```"
+    # Gemini history format: {"role": "user"|"model", "parts": ["text"]}
+    history = session["history"][-MAX_HISTORY * 2:]  # keep last N pairs
 
-    session["messages"].append({"role": "user", "content": user_message})
-    history = session["messages"][-MAX_HISTORY:]
+    chat_session = model.start_chat(history=history)
+    response     = chat_session.send_message(user_message)
+    reply        = response.text
 
-    response = client.messages.create(
-        model="claude-haiku-4-5-20251001",
-        max_tokens=2048,
-        system=system,
-        messages=history,
-    )
-
-    reply = response.content[0].text
-    session["messages"].append({"role": "assistant", "content": reply})
+    # Append to history
+    session["history"].append({"role": "user",  "parts": [user_message]})
+    session["history"].append({"role": "model", "parts": [reply]})
     return reply
 
 
@@ -127,8 +143,9 @@ def session_info(session_id: str) -> dict:
     s = _sessions.get(session_id)
     if not s:
         return {"exists": False, "message_count": 0}
+    pairs = len(s["history"]) // 2
     return {
         "exists": True,
-        "message_count": len(s["messages"]),
+        "message_count": pairs,
         "has_sql": bool(s.get("sql")),
     }
