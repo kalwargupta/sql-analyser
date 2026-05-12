@@ -63,7 +63,7 @@ def _get_model(system_instruction: str):
 
     genai.configure(api_key=config.GEMINI_API_KEY)
     return genai.GenerativeModel(
-        model_name="gemini-1.5-flash",
+        model_name="gemini-2.0-flash",
         system_instruction=system_instruction,
         generation_config={
             "max_output_tokens": 2048,
